@@ -1,5 +1,5 @@
 // Muzikālais bingo – spēlētāja lapa telefonam.
-// Savienojas ar vadītāja datoru caur PeerJS. Šeit nav dziesmu saraksta:
+// Savienojas ar vadītāja datoru (savienojums.js). Šeit nav dziesmu saraksta:
 // kartiņu atsūta vadītāja dators.
 (function () {
 const PREFIX = "muzbingo-lv-";
@@ -50,8 +50,9 @@ function lost(why) {
 }
 function cleanup() {
   clearTimeout(openT); clearTimeout(retryT);
-  if (conn) { try { conn.close(); } catch (e) {} conn = null; }
-  if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+  const c = conn, p = peer; conn = null; peer = null;
+  if (c) { try { c.close(); } catch (e) {} }
+  if (p) { try { p.destroy(); } catch (e) {} }
 }
 function connect() {
   cleanup();
@@ -74,6 +75,7 @@ function connect() {
     if (p !== peer) return;
     if (e.type === "peer-unavailable") lost("nohost");
     else if (e.type === "browser-incompatible") { stopped = true; status("bad", "Šis pārlūks neder. Atver ar Chrome vai Safari."); }
+    else if (e.type === "server-error") lost();
     else lost();
   });
   // ja 15 sekundēs nesavienojas, mēģina no jauna
