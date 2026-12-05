@@ -180,7 +180,7 @@ function render() {
   $("bingo").classList.toggle("wait", pending);
   $("bingo").textContent = pending ? "Gaidām vadītāja lēmumu…" : "BINGO!";
   if (!game) msg("Gaidām, kad vadītājs sāks spēli 🎶");
-  else msg((S.wins ? "🏆".repeat(Math.min(S.wins, 5)) + "  " : "") + "Pieskaries dziesmai, kad tā skan! Zaļš = pareizi, sarkans = nav skanējusi");
+  else msg((S.wins ? "🏆".repeat(Math.min(S.wins, 5)) + "  " : "") + "Pieskaries dziesmai, kad tā skan! Zaļš = pareizi, sarkans = nav šī dziesma");
   show("sGame");
 }
 function msg(t) { $("gmsg").hidden = !t; $("gmsg").textContent = t; }
