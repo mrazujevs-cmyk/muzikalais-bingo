@@ -12,6 +12,7 @@ let pin = (qs.get("pin") || "").replace(/\D/g, "");
 let me = null;          // { token, name, marks, gen, card }
 let S = null;           // pēdējais stāvoklis no vadītāja
 let peer = null, conn = null, retryT = null, openT = null;
+const pend = new Set();   // pieskārieni, kas vēl gaida vadītāja atbildi
 let everJoined = false, stopped = false, peekCard = 0, changing = false;
 
 const key = () => "obingo-tel-" + pin;
@@ -65,7 +66,7 @@ function connect() {
       if (c !== conn) return;
       clearTimeout(openT);
       status("ok", "Savienots");
-      send({ t: "hello", token: me.token, name: me.name, marks: me.marks, gen: me.gen, card: me.card });
+      send({ t: "hello", token: me.token, name: me.name });
     });
     c.on("data", onData);
     c.on("close", () => { if (c === conn) lost(); });
@@ -100,8 +101,7 @@ function onData(d) {
   if (d.t === "state") {
     everJoined = true; S = d;
     $("who").textContent = d.name;
-    if (d.gen !== me.gen || d.card !== me.card) { me.marks = d.marks.slice(); }
-    else if (d.phase !== "game") me.marks = d.marks.slice();
+    me.marks = d.marks.slice(); me.good = (d.good || []).slice(); pend.clear();
     me.gen = d.gen; me.card = d.card; me.name = d.name;
     saveMe(); render();
   } else if (d.t === "peek") {
@@ -132,11 +132,12 @@ function patternSvg(sh) {
   }));
   return `<svg viewBox="0 0 41 41">${g}</svg>`;
 }
-function fillGrid(el, cells, marks) {
+function fillGrid(el, cells, marks, good) {
+  good = good || [];
   el.innerHTML = "";
   cells.forEach((c, i) => {
     const d = document.createElement("div");
-    d.className = "cell" + (marks[i] ? " on" : ""); d.dataset.i = i;
+    d.className = "cell" + (good[i] ? " good" : marks[i] ? " on" : pend.has(i) ? " pend" : ""); d.dataset.i = i;
     const t = document.createElement("div"); t.className = "t"; t.textContent = c.t;
     const a = document.createElement("div"); a.className = "a"; a.textContent = c.a;
     d.append(t, a); el.appendChild(d);
@@ -169,7 +170,7 @@ function render() {
   const rn = document.createElement("span"); rn.textContent = S.round.nosaukums;
   const nr = document.createElement("span"); nr.className = "nr"; nr.textContent = "Nr. " + S.card;
   $("round").append(rn, nr);
-  fillGrid($("grid"), S.cells, me.marks);
+  fillGrid($("grid"), S.cells, me.marks, me.good);
   const game = S.phase === "game";
   $("grid").classList.toggle("locked", !game);
   $("change").hidden = !(S.mode === "pick" && !game);
@@ -179,7 +180,7 @@ function render() {
   $("bingo").classList.toggle("wait", pending);
   $("bingo").textContent = pending ? "Gaidām vadītāja lēmumu…" : "BINGO!";
   if (!game) msg("Gaidām, kad vadītājs sāks spēli 🎶");
-  else msg(S.wins ? "🏆".repeat(Math.min(S.wins, 5)) + "  Pieskaries dziesmai, kad tā skan!" : "");
+  else msg((S.wins ? "🏆".repeat(Math.min(S.wins, 5)) + "  " : "") + "Pieskaries dziesmai, kad tā skan! Zaļš = pareizi, sarkans = nav skanējusi");
   show("sGame");
 }
 function msg(t) { $("gmsg").hidden = !t; $("gmsg").textContent = t; }
@@ -189,15 +190,16 @@ $("grid").addEventListener("click", e => {
   const c = e.target.closest(".cell");
   if (!c || !S || S.phase !== "game") return;
   const i = +c.dataset.i;
-  me.marks[i] = !me.marks[i];
-  c.classList.toggle("on", me.marks[i]);
-  saveMe(); vibrate(15);
-  send({ t: "mark", marks: me.marks });
+  if (me.marks[i] || pend.has(i)) return;          // atzīmētu lauciņu mainīt nevar
+  if (!(conn && conn.open)) { overlay("Nav savienojuma", "Pagaidi mirkli, kamēr savienojums atjaunojas, un pieskaries vēlreiz.", "Labi"); return; }
+  pend.add(i); c.classList.add("pend");
+  vibrate(15);
+  send({ t: "tap", i });
 });
 $("bingo").onclick = () => {
   if (!S || S.phase !== "game" || S.claim === "pending") return;
   if (!(conn && conn.open)) { overlay("Nav savienojuma", "Pagaidi mirkli, kamēr savienojums atjaunojas, un spied vēlreiz.", "Labi"); return; }
-  send({ t: "bingo", marks: me.marks });
+  send({ t: "bingo" });
   $("bingo").disabled = true; $("bingo").classList.add("wait"); $("bingo").textContent = "Gaidām vadītāja lēmumu…";
   vibrate(60);
 };
