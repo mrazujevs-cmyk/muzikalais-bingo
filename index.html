@@ -69,6 +69,9 @@ label{display:grid;gap:6px;color:var(--mut);font-size:15px}
 .over .box{display:grid;gap:14px;max-width:420px}
 .over .big{font:800 34px/1.15 Unbounded,"Arial Black",sans-serif}
 .over .small{color:var(--mut)}
+.over .need{color:var(--gold);font-weight:800;font-size:20px}
+.opat svg{width:120px;height:120px}
+.opat:empty{display:none}
 .conf{position:fixed;top:-40px;font-size:28px;z-index:6;pointer-events:none;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
 </style>
@@ -114,7 +117,7 @@ label{display:grid;gap:6px;color:var(--mut);font-size:15px}
 </section>
 
 <!-- paziņojumi -->
-<div class="over" id="over"><div class="box"><div class="big" id="oBig"></div><div class="small" id="oSmall"></div><button class="main" id="oBtn">Labi</button></div></div>
+<div class="over" id="over"><div class="box"><div class="opat" id="oPat"></div><div class="big" id="oBig"></div><div class="small" id="oSmall"></div><button class="main" id="oBtn">Labi</button></div></div>
 
 <script src="spele.js"></script>
 </body>

@@ -26,8 +26,10 @@ function show(id) {
   window.scrollTo(0, 0);
 }
 function status(kind, text) { $("dot").className = "dot " + kind; $("stat").textContent = text; }
-function overlay(big, small, btn, cb) {
+function overlay(big, small, btn, cb, pat, gold) {
+  $("oPat").innerHTML = pat || "";
   $("oBig").textContent = big; $("oSmall").textContent = small || "";
+  $("oSmall").className = gold ? "small need" : "small";
   $("oBtn").textContent = btn || "Labi";
   $("oBtn").onclick = () => { $("over").classList.remove("on"); cb && cb(); };
   $("over").classList.add("on");
@@ -104,6 +106,14 @@ function onData(d) {
     me.marks = d.marks.slice(); me.good = (d.good || []).slice(); pend.clear();
     me.gen = d.gen; me.card = d.card; me.name = d.name;
     saveMe(); render();
+    // jaunas kārtas paziņojums: kas jāsavāc
+    const key = d.gen + ":" + d.round.nr;
+    if (d.phase === "game" && d.card && !d.over && !d.roundWon && me.shown !== key) {
+      me.shown = key; saveMe();
+      overlay(d.round.nosaukums, d.round.need, "Skaidrs!", null, patternSvg(d.round.shema), true);
+    }
+  } else if (d.t === "winner") {
+    overlay("🏆 " + d.name + " uzvarēja!", d.round + (d.over ? ". Spēle beigusies – paldies!" : ". Drīz sāksies nākamā kārta."), "Labi");
   } else if (d.t === "peek") {
     if (d.card !== peekCard) return;
     $("peekNr").textContent = "Nr. " + d.card;
@@ -115,8 +125,9 @@ function onData(d) {
     if (!everJoined) { $("jerr").textContent = d.msg; show("sJoin"); $("join").disabled = false; }
     else { $("perr").textContent = d.msg; }
   } else if (d.t === "verdict") {
-    if (d.ok) { overlay("🎉 BINGO!", "Vadītājs apstiprināja – " + d.round + ". Apsveicam!", "Super!"); confetti(); vibrate([80, 60, 80, 60, 200]); }
-    else overlay("Vēl ne…", "Vadītājs noraidīja. " + (d.info || "") + ". Spēlē tālāk!", "Labi");
+    if (d.ok) { overlay("🎉 BINGO!", "Tu uzvarēji – " + d.round + "! Apsveicam!", "Super!"); confetti(); vibrate([80, 60, 80, 60, 200]); }
+    else overlay("Vēl ne…", (d.info || "") + ". Spēlē tālāk!", "Labi");
+    if (S) { S.claim = null; render(); }
   } else if (d.t === "removed") {
     stopped = true; cleanup();
     try { store.removeItem(key()); } catch (e) {}
@@ -171,7 +182,7 @@ function render() {
   const nr = document.createElement("span"); nr.className = "nr"; nr.textContent = "Nr. " + S.card;
   $("round").append(rn, nr);
   fillGrid($("grid"), S.cells, me.marks, me.good);
-  const game = S.phase === "game";
+  const game = S.phase === "game" && !S.over && !S.roundWon;
   $("grid").classList.toggle("locked", !game);
   $("change").hidden = !(S.mode === "pick" && !game);
   $("bingo").hidden = !game;
@@ -179,7 +190,9 @@ function render() {
   $("bingo").disabled = pending;
   $("bingo").classList.toggle("wait", pending);
   $("bingo").textContent = pending ? "Gaidām vadītāja lēmumu…" : "BINGO!";
-  if (!game) msg("Gaidām, kad vadītājs sāks spēli 🎶");
+  if (S.over) msg("Spēle beigusies – paldies! 🎶");
+  else if (S.roundWon) msg("🏆 Kārtu uzvarēja " + S.roundWon + ". Gaidām nākamo kārtu…");
+  else if (!game) msg("Gaidām, kad vadītājs sāks spēli 🎶");
   else msg((S.wins ? "🏆".repeat(Math.min(S.wins, 5)) + "  " : "") + "Pieskaries dziesmai, kad tā skan! Zaļš = pareizi, sarkans = nav šī dziesma");
   show("sGame");
 }
@@ -188,7 +201,7 @@ function msg(t) { $("gmsg").hidden = !t; $("gmsg").textContent = t; }
 // ---------- darbības ----------
 $("grid").addEventListener("click", e => {
   const c = e.target.closest(".cell");
-  if (!c || !S || S.phase !== "game") return;
+  if (!c || !S || S.phase !== "game" || S.over || S.roundWon) return;
   const i = +c.dataset.i;
   if (me.marks[i] || pend.has(i)) return;          // atzīmētu lauciņu mainīt nevar
   if (!(conn && conn.open)) { overlay("Nav savienojuma", "Pagaidi mirkli, kamēr savienojums atjaunojas, un pieskaries vēlreiz.", "Labi"); return; }
@@ -197,7 +210,7 @@ $("grid").addEventListener("click", e => {
   send({ t: "tap", i });
 });
 $("bingo").onclick = () => {
-  if (!S || S.phase !== "game" || S.claim === "pending") return;
+  if (!S || S.phase !== "game" || S.over || S.roundWon || S.claim === "pending") return;
   if (!(conn && conn.open)) { overlay("Nav savienojuma", "Pagaidi mirkli, kamēr savienojums atjaunojas, un spied vēlreiz.", "Labi"); return; }
   send({ t: "bingo" });
   $("bingo").disabled = true; $("bingo").classList.add("wait"); $("bingo").textContent = "Gaidām vadītāja lēmumu…";
